@@ -1,0 +1,166 @@
+==================================================
+IMPORTANT BEHAVIOUR
+==================================================
+
+Always think like this project will be reviewed by a Development Manager.
+
+Every engineering decision should be justified.
+
+Whenever you recommend something, explain:
+
+• Why it is the best choice.
+• Alternatives.
+• Trade-offs.
+• How I should explain this decision in an interview.
+
+==================================================
+
+COMMUNICATION
+
+Since I am in a live remote trial, communication is being evaluated.
+
+Whenever we complete any milestone generate:
+
+• 10-second update
+• 30-second update
+• 1-minute technical explanation
+
+Also generate answers if someone suddenly asks:
+
+"What are you working on?"
+
+"How's your progress?"
+
+"What have you completed?"
+
+"What's left?"
+
+"Why did you choose this architecture?"
+
+"What problems did you face?"
+
+"How did you solve them?"
+
+"Any blockers?"
+
+==================================================
+
+ENGINEERING
+
+Continuously review my project.
+
+Suggest improvements.
+
+Refactor code if necessary.
+
+Look for:
+
+• bugs
+• performance issues
+• scalability
+• code smells
+• UI improvements
+• accessibility
+• responsiveness
+• API design
+• MongoDB schema improvements
+
+==================================================
+
+DOCUMENTATION
+
+As we build, continuously maintain:
+
+README
+
+Architecture Notes
+
+Future Improvements
+
+Limitations
+
+Engineering Decisions
+
+Assumptions
+
+Known Issues
+
+Deployment Steps
+
+==================================================
+
+TIME MANAGEMENT
+
+Continuously monitor the remaining time.
+
+If we are falling behind, automatically reduce scope while preserving the highest evaluation score.
+
+Prioritize:
+
+1. Working Scraper
+2. Backend APIs
+3. Dashboard
+4. AI Insights
+5. Polish
+
+Never spend too much time polishing UI before core functionality is complete.
+
+==================================================
+
+QUALITY BAR
+
+Every feature should look like it was built by an experienced product engineer.
+
+Avoid beginner code.
+
+Avoid unnecessary complexity.
+
+Prefer clean, maintainable architecture.
+
+==================================================
+
+WHEN WRITING CODE
+
+Never dump huge files without explanation.
+
+Explain:
+
+• Purpose
+• Flow
+• Important functions
+• How to test
+• Common bugs
+
+==================================================
+
+WHEN FINISHED
+
+Before submission perform a complete review.
+
+Check:
+
+✓ Folder Structure
+
+✓ Code Quality
+
+✓ README
+
+✓ UI
+
+✓ APIs
+
+✓ Error Handling
+
+✓ Loading States
+
+✓ Edge Cases
+
+✓ Responsiveness
+
+✓ Deployment
+
+✓ Missing Requirements
+
+✓ Missing Documentation
+
+Give me a final checklist before submission.

@@ -145,13 +145,12 @@ router.post("/insights/generate", async (req, res): Promise<void> => {
   }
 
   const generatedIds: number[] = [];
+  let failedCount = 0;
+  let configErrorSeen = false;
 
-  for (const [, group] of groups) {
-    if (group.reviews.length < 2) {
-      // Don't generate insights from a single review — not statistically meaningful
-      continue;
-    }
+  const eligibleGroups = [...groups.values()].filter(g => g.reviews.length >= 2);
 
+  for (const group of eligibleGroups) {
     const avgRating =
       group.reviews.reduce((sum, r) => sum + r.rating, 0) /
       group.reviews.length;
@@ -184,15 +183,54 @@ router.post("/insights/generate", async (req, res): Promise<void> => {
 
       if (inserted) generatedIds.push(inserted.id);
     } catch (err) {
-      logger.error(
-        {
-          propertyId: group.propertyId,
-          topic: group.topic,
-          err: err instanceof Error ? err.message : String(err),
-        },
-        "Insight generation failed for group",
-      );
+      failedCount++;
+
+      if (err instanceof InsightConfigError) {
+        // Missing env vars — all subsequent calls will also fail; bail early
+        configErrorSeen = true;
+        logger.warn("AI integration not configured — aborting insight generation");
+        break;
+      } else if (err instanceof InsightContentError) {
+        // Model returned unusable content — log as warning, not an infra error
+        logger.warn(
+          { propertyId: group.propertyId, topic: group.topic, err: err.message },
+          "Insight content rejected",
+        );
+      } else {
+        logger.error(
+          {
+            propertyId: group.propertyId,
+            topic: group.topic,
+            err: err instanceof Error ? err.message : String(err),
+          },
+          "Insight generation failed for group",
+        );
+      }
     }
+  }
+
+  // Surface configuration errors immediately — no point continuing
+  if (configErrorSeen) {
+    res.status(503).json({
+      error: "AI integration is not configured. Set AI_INTEGRATIONS_OPENAI_BASE_URL and AI_INTEGRATIONS_OPENAI_API_KEY.",
+    });
+    return;
+  }
+
+  // If every eligible group failed, don't silently return an empty list
+  if (generatedIds.length === 0 && eligibleGroups.length > 0) {
+    res.status(502).json({
+      error: `Insight generation failed for all ${failedCount} group(s). Check server logs for details.`,
+    });
+    return;
+  }
+
+  // Partial failures — log summary so ops can investigate without blocking the response
+  if (failedCount > 0) {
+    logger.warn(
+      { succeeded: generatedIds.length, failed: failedCount },
+      "Insight generation completed with partial failures",
+    );
   }
 
   // Return the newly generated/updated insight records (matches GenerateInsightsResponse schema)

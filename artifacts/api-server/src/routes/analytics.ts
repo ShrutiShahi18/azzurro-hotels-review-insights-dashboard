@@ -17,7 +17,8 @@ const router: IRouter = Router();
 // ─── Overview ────────────────────────────────────────────────────────────────
 
 router.get("/analytics/overview", async (_req, res): Promise<void> => {
-  // Portfolio-level KPIs
+  // Portfolio-level KPIs — includes a 4-week rolling avg as fallback when
+  // the current week has no reviews yet (e.g. early Monday morning).
   const [kpis] = (
     await db.execute(sql`
       SELECT
@@ -29,6 +30,10 @@ router.get("/analytics/overview", async (_req, res): Promise<void> => {
           WHEN review_date >= date_trunc('week', CURRENT_DATE) - INTERVAL '7 days'
            AND review_date <  date_trunc('week', CURRENT_DATE)
           THEN rating END)::numeric, 2)::float AS "prevWeekAvg",
+        -- 4-week rolling average used as fallback when current week is empty
+        ROUND(AVG(CASE
+          WHEN review_date >= date_trunc('week', CURRENT_DATE) - INTERVAL '28 days'
+          THEN rating END)::numeric, 2)::float AS "rollingAvg",
         COUNT(*)::int                                         AS "totalReviews",
         COUNT(CASE
           WHEN review_date >= date_trunc('week', CURRENT_DATE)
@@ -38,7 +43,8 @@ router.get("/analytics/overview", async (_req, res): Promise<void> => {
     `)
   ).rows;
 
-  // Per-property breakdown
+  // Per-property breakdown — fall back to all-time avg per property
+  // when they have no reviews this week (same pattern)
   const propertyRows = (
     await db.execute(sql`
       SELECT
@@ -50,15 +56,22 @@ router.get("/analytics/overview", async (_req, res): Promise<void> => {
           WHEN r.review_date >= date_trunc('week', CURRENT_DATE)
            AND r.review_date <  date_trunc('week', CURRENT_DATE) + INTERVAL '7 days'
           THEN 1 END)::int                             AS "thisWeekReviews",
+        -- trend = most recent week with data vs the one before it (not necessarily "this" calendar week)
         ROUND((
           AVG(CASE
-            WHEN r.review_date >= date_trunc('week', CURRENT_DATE)
-             AND r.review_date <  date_trunc('week', CURRENT_DATE) + INTERVAL '7 days'
-            THEN r.rating::numeric END) -
+            WHEN r.review_date >= (
+              SELECT date_trunc('week', MAX(review_date)::date)
+              FROM reviews r2 WHERE r2.property_id = p.id
+            ) THEN r.rating::numeric END) -
           AVG(CASE
-            WHEN r.review_date >= date_trunc('week', CURRENT_DATE) - INTERVAL '7 days'
-             AND r.review_date <  date_trunc('week', CURRENT_DATE)
-            THEN r.rating::numeric END)
+            WHEN r.review_date >= (
+              SELECT date_trunc('week', MAX(review_date)::date) - INTERVAL '7 days'
+              FROM reviews r2 WHERE r2.property_id = p.id
+            )
+             AND r.review_date <  (
+              SELECT date_trunc('week', MAX(review_date)::date)
+              FROM reviews r2 WHERE r2.property_id = p.id
+            ) THEN r.rating::numeric END)
         ), 2)::float AS trend
       FROM properties p
       LEFT JOIN reviews r ON r.property_id = p.id
@@ -67,20 +80,27 @@ router.get("/analytics/overview", async (_req, res): Promise<void> => {
     `)
   ).rows;
 
-  const currentWeekAvg = kpis?.currentWeekAvg ?? null;
-  const prevWeekAvg = kpis?.prevWeekAvg ?? null;
+  const rawCurrentWeekAvg = kpis?.currentWeekAvg ?? null;
+  const rawPrevWeekAvg    = kpis?.prevWeekAvg    ?? null;
+  const rollingAvg        = kpis?.rollingAvg     ?? null;
+  const thisWeekReviews   = Number(kpis?.thisWeekReviews ?? 0);
+
+  // Use rolling 4-week avg as the displayed "current" rating when this week
+  // has no reviews yet. weekOverWeekChange stays null in that case — there's
+  // genuinely no week-over-week comparison to make.
+  const currentWeekAvg = rawCurrentWeekAvg ?? rollingAvg;
   const weekOverWeekChange =
-    currentWeekAvg != null && prevWeekAvg != null
-      ? parseFloat((Number(currentWeekAvg) - Number(prevWeekAvg)).toFixed(2))
+    rawCurrentWeekAvg != null && rawPrevWeekAvg != null
+      ? parseFloat((Number(rawCurrentWeekAvg) - Number(rawPrevWeekAvg)).toFixed(2))
       : null;
 
   res.json(
     GetAnalyticsOverviewResponse.parse({
-      currentWeekAvg: currentWeekAvg ? Number(currentWeekAvg) : null,
-      prevWeekAvg: prevWeekAvg ? Number(prevWeekAvg) : null,
+      currentWeekAvg: currentWeekAvg != null ? Number(currentWeekAvg) : null,
+      prevWeekAvg: rawPrevWeekAvg != null ? Number(rawPrevWeekAvg) : null,
       weekOverWeekChange,
       totalReviews: kpis?.totalReviews ?? 0,
-      thisWeekReviews: kpis?.thisWeekReviews ?? 0,
+      thisWeekReviews,
       propertyBreakdown: propertyRows.map((r) => ({
         ...r,
         avgRating: r.avgRating != null ? Number(r.avgRating) : null,

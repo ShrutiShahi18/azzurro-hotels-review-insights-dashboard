@@ -57,20 +57,43 @@ interface OpenAIResponse {
   choices: OpenAIChoice[];
 }
 
+/**
+ * Thrown when the AI integration env vars are not set.
+ * Callers can catch this specifically to distinguish "not configured"
+ * from "call failed" — do not write placeholder text to the DB for either.
+ */
+export class InsightConfigError extends Error {
+  constructor() {
+    super("AI_INTEGRATIONS_OPENAI_BASE_URL / API_KEY not configured");
+    this.name = "InsightConfigError";
+  }
+}
+
+/**
+ * Thrown when the model returns an empty, truncated, or suspiciously short
+ * response that shouldn't be stored as a real insight.
+ */
+export class InsightContentError extends Error {
+  constructor(reason: string) {
+    super(`Model response invalid: ${reason}`);
+    this.name = "InsightContentError";
+  }
+}
+
+const MIN_INSIGHT_LENGTH = 40; // chars — anything shorter is a truncation or refusal
+
 export async function generateInsight(
   input: InsightInput,
 ): Promise<GeneratedInsight> {
   const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
   const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
 
+  if (!baseUrl || !apiKey) {
+    throw new InsightConfigError();
+  }
+
   const propertyLabel = input.propertyName ?? "all properties";
   const topicLabel = input.topic.replace(/_/g, " ");
-
-  if (!baseUrl || !apiKey) {
-    return {
-      summaryText: `No AI integration configured. ${input.reviews.length} reviews mentioning ${topicLabel} at ${propertyLabel} for the week of ${input.weekStart}. Average rating: ${input.avgRating ?? "N/A"}/10.`,
-    };
-  }
 
   const reviewExcerpts = input.reviews
     .slice(0, 10)
@@ -93,40 +116,42 @@ ${reviewExcerpts}
 Write a weekly operations briefing about guest feedback on ${topicLabel} for ${propertyLabel}.
 `.trim();
 
-  try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-5.4-mini",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: prompt },
-        ],
-        temperature: 0.4,
-        max_tokens: 250,
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-5.4-mini",
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: prompt },
+      ],
+      temperature: 0.4,
+      max_tokens: 250,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
 
-    if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.status}`);
-    }
-
-    const data = (await response.json()) as OpenAIResponse;
-    const content = data.choices[0]?.message?.content ?? "";
-
-    return { summaryText: content.trim() };
-  } catch (err) {
-    logger.error(
-      { err: err instanceof Error ? err.message : String(err) },
-      "Insight generation failed",
-    );
-    return {
-      summaryText: `Unable to generate insight for ${topicLabel} at ${propertyLabel} (week of ${input.weekStart}).`,
-    };
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`OpenAI API ${response.status}: ${body.slice(0, 200)}`);
   }
+
+  const data = (await response.json()) as OpenAIResponse;
+  const content = (data.choices[0]?.message?.content ?? "").trim();
+
+  if (content.length < MIN_INSIGHT_LENGTH) {
+    throw new InsightContentError(
+      `response too short (${content.length} chars): "${content.slice(0, 60)}"`,
+    );
+  }
+
+  logger.debug(
+    { propertyLabel, topicLabel, weekStart: input.weekStart, chars: content.length },
+    "Insight generated",
+  );
+
+  return { summaryText: content };
 }

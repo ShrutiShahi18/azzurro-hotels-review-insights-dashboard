@@ -27,11 +27,16 @@ export default function Dashboard() {
     return <TrendingDown className="w-4 h-4 text-destructive" />;
   };
 
-  const renderTrendText = (change: number | null) => {
-    if (!change) return "No change";
+  const renderTrendText = (change: number | null, thisWeekReviews: number) => {
+    if (thisWeekReviews === 0) return "4-week rolling avg — no reviews yet this week";
+    if (!change) return "No change vs last week";
     const sign = change > 0 ? "+" : "";
     return `${sign}${change.toFixed(2)} vs last week`;
   };
+
+  const ratingLabel = (overview?.thisWeekReviews ?? 0) === 0
+    ? "Portfolio Avg Rating (4-wk)"
+    : "Portfolio Avg Rating (this week)";
 
   // Transform trend data for recharts
   const trendChartData = trends?.map(week => {
@@ -60,7 +65,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="font-medium">Portfolio Avg Rating</CardDescription>
+            <CardDescription className="font-medium">{ratingLabel}</CardDescription>
             <CardTitle className="text-4xl font-serif flex items-center gap-2">
               {isOverviewLoading ? <Skeleton className="h-10 w-24" /> : formatRating(overview?.currentWeekAvg)}
               <Star className="w-6 h-6 text-accent fill-accent" />
@@ -73,7 +78,7 @@ export default function Dashboard() {
               <div className="flex items-center gap-2 text-sm">
                 {renderTrendIcon(overview?.weekOverWeekChange ?? null)}
                 <span className={overview?.weekOverWeekChange && overview.weekOverWeekChange > 0 ? "text-emerald-600 font-medium" : overview?.weekOverWeekChange && overview.weekOverWeekChange < 0 ? "text-destructive font-medium" : "text-muted-foreground"}>
-                  {renderTrendText(overview?.weekOverWeekChange ?? null)}
+                  {renderTrendText(overview?.weekOverWeekChange ?? null, overview?.thisWeekReviews ?? 0)}
                 </span>
               </div>
             )}

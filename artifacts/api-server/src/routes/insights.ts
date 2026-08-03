@@ -8,7 +8,7 @@ import {
   GenerateInsightsResponse,
 } from "@workspace/api-zod";
 import { cleanQueryParams } from "../lib/query-params";
-import { generateInsight } from "../services/ai/insight-generator";
+import { generateInsight, InsightConfigError, InsightContentError } from "../services/ai/insight-generator";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();

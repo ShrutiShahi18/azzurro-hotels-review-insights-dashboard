@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Azzurro Hotels Dashboard"
+description = "Operations dashboard for Azzurro Hotels management staff. Displays guest review analytics, AI-generated insights, property comparison charts, and a searchable review feed across four Sydney hotel properties."
+version = "1.0.0"
+id = "artifacts/hotel-dashboard"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21030
+
+[services.development]
+run = "pnpm --filter @workspace/hotel-dashboard run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/hotel-dashboard", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/hotel-dashboard/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21030"
+BASE_PATH = "/"

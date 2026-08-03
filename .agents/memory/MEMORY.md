@@ -1,0 +1,2 @@
+- [PostgreSQL numeric-to-string coercion](pg-numeric-string.md) — ROUND/AVG return strings via pg driver; always cast to ::float and dates to ::text
+- [Orval null query params](orval-null-params.md) — Orval sends null as literal "null" string; use cleanQueryParams() before every safeParse(req.query)

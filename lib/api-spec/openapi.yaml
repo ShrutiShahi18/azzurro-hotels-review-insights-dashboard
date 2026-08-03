@@ -3,13 +3,24 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Azzurro Hotels Review Intelligence Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: properties
+    description: Hotel property records
+  - name: reviews
+    description: Guest reviews
+  - name: analytics
+    description: Aggregated dashboard analytics
+  - name: insights
+    description: AI-generated operational insights
+  - name: scraper
+    description: Review collection pipeline
+
 paths:
   /healthz:
     get:
@@ -24,13 +35,692 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Properties ──────────────────────────────────────────────────────────────
+
+  /properties:
+    get:
+      operationId: listProperties
+      tags: [properties]
+      summary: List all hotel properties
+      description: Returns all four Azzurro Hotel properties with their current average rating
+      responses:
+        "200":
+          description: List of properties
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Property"
+
+  /properties/{id}:
+    get:
+      operationId: getProperty
+      tags: [properties]
+      summary: Get a single property with detailed stats
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Property detail with stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyDetail"
+        "404":
+          description: Property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ─── Reviews ─────────────────────────────────────────────────────────────────
+
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [reviews]
+      summary: List reviews with optional filters
+      parameters:
+        - name: propertyId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+          description: Full-text search across review text and reviewer name
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+          description: "ISO date string YYYY-MM-DD"
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+          description: "ISO date string YYYY-MM-DD"
+        - name: minRating
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: maxRating
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: topic
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+          description: Filter by operational topic (cleanliness, noise, etc.)
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated list of reviews
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewListResponse"
+
+  /reviews/{id}:
+    get:
+      operationId: getReview
+      tags: [reviews]
+      summary: Get a single review with its topic classifications
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Review with topics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewDetail"
+        "404":
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ─── Analytics ───────────────────────────────────────────────────────────────
+
+  /analytics/overview:
+    get:
+      operationId: getAnalyticsOverview
+      tags: [analytics]
+      summary: Dashboard KPI overview
+      description: >
+        Returns weekly average ratings, week-over-week comparison,
+        and per-property rating breakdown for the dashboard cards.
+      responses:
+        "200":
+          description: Overview stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsOverview"
+
+  /analytics/trends:
+    get:
+      operationId: getAnalyticsTrends
+      tags: [analytics]
+      summary: Weekly rating trends per property
+      description: Returns weekly average ratings per property over the past 8 weeks for the trend chart.
+      parameters:
+        - name: propertyId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+          description: Optional — filter to one property
+        - name: weeks
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 8
+      responses:
+        "200":
+          description: Weekly trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyTrend"
+
+  /analytics/sentiment:
+    get:
+      operationId: getAnalyticsSentiment
+      tags: [analytics]
+      summary: Positive vs negative review counts by week
+      parameters:
+        - name: propertyId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: weeks
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 8
+      responses:
+        "200":
+          description: Sentiment trends
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SentimentTrend"
+
+  /analytics/topics:
+    get:
+      operationId: getAnalyticsTopics
+      tags: [analytics]
+      summary: Topic frequency breakdown
+      description: Returns count and sentiment breakdown per operational topic, optionally scoped to a property or date range.
+      parameters:
+        - name: propertyId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Topic breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopicBreakdown"
+
+  # ─── Insights ────────────────────────────────────────────────────────────────
+
+  /insights:
+    get:
+      operationId: listInsights
+      tags: [insights]
+      summary: List AI-generated insights
+      parameters:
+        - name: propertyId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: weekStart
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+          description: "ISO date YYYY-MM-DD for the Monday of the week"
+      responses:
+        "200":
+          description: List of insights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Insight"
+
+  /insights/generate:
+    post:
+      operationId: generateInsights
+      tags: [insights]
+      summary: Trigger AI insight generation for a week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InsightGenerateInput"
+      responses:
+        "200":
+          description: Generated insights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Insight"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ─── Scraper ─────────────────────────────────────────────────────────────────
+
+  /scraper/runs:
+    get:
+      operationId: listScraperRuns
+      tags: [scraper]
+      summary: List recent scraper run history
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Scraper run history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScraperRun"
+
+  /scraper/run:
+    post:
+      operationId: triggerScraperRun
+      tags: [scraper]
+      summary: Trigger a scraper run for one or all properties
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScraperRunInput"
+      responses:
+        "202":
+          description: Scraper run accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScraperRunAccepted"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    # ─── Properties ────────────────────────────────────────────────────────────
+
+    Property:
+      type: object
+      required: [id, name, bookingUrl, location, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        bookingUrl:
+          type: string
+        location:
+          type: string
+        avgRating:
+          type: ["number", "null"]
+        totalReviews:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+
+    PropertyDetail:
+      type: object
+      required: [id, name, bookingUrl, location, createdAt, stats]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        bookingUrl:
+          type: string
+        location:
+          type: string
+        createdAt:
+          type: string
+        stats:
+          $ref: "#/components/schemas/PropertyStats"
+
+    PropertyStats:
+      type: object
+      required: [totalReviews, avgRating, weeklyAvgRating, prevWeekAvgRating, ratingDistribution]
+      properties:
+        totalReviews:
+          type: integer
+        avgRating:
+          type: number
+        weeklyAvgRating:
+          type: ["number", "null"]
+        prevWeekAvgRating:
+          type: ["number", "null"]
+        ratingDistribution:
+          type: array
+          items:
+            $ref: "#/components/schemas/RatingBucket"
+
+    RatingBucket:
+      type: object
+      required: [rating, count]
+      properties:
+        rating:
+          type: integer
+        count:
+          type: integer
+
+    # ─── Reviews ───────────────────────────────────────────────────────────────
+
+    Review:
+      type: object
+      required: [id, propertyId, propertyName, rating, reviewText, reviewDate, source, scrapedAt]
+      properties:
+        id:
+          type: integer
+        propertyId:
+          type: integer
+        propertyName:
+          type: string
+        externalId:
+          type: string
+        reviewerName:
+          type: ["string", "null"]
+        rating:
+          type: integer
+        reviewText:
+          type: string
+        reviewDate:
+          type: string
+        language:
+          type: string
+        source:
+          type: string
+        scrapedAt:
+          type: string
+        topics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewTopicItem"
+
+    ReviewDetail:
+      type: object
+      required: [id, propertyId, propertyName, rating, reviewText, reviewDate, source, scrapedAt, topics]
+      properties:
+        id:
+          type: integer
+        propertyId:
+          type: integer
+        propertyName:
+          type: string
+        externalId:
+          type: string
+        reviewerName:
+          type: ["string", "null"]
+        rating:
+          type: integer
+        reviewText:
+          type: string
+        reviewDate:
+          type: string
+        language:
+          type: string
+        source:
+          type: string
+        scrapedAt:
+          type: string
+        topics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewTopicItem"
+
+    ReviewTopicItem:
+      type: object
+      required: [topic, sentiment, confidence]
+      properties:
+        topic:
+          type: string
+        sentiment:
+          type: string
+        confidence:
+          type: number
+
+    ReviewListResponse:
+      type: object
+      required: [data, total, page, pageSize, totalPages]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalPages:
+          type: integer
+
+    # ─── Analytics ─────────────────────────────────────────────────────────────
+
+    AnalyticsOverview:
+      type: object
+      required: [currentWeekAvg, prevWeekAvg, weekOverWeekChange, totalReviews, thisWeekReviews, propertyBreakdown]
+      properties:
+        currentWeekAvg:
+          type: ["number", "null"]
+        prevWeekAvg:
+          type: ["number", "null"]
+        weekOverWeekChange:
+          type: ["number", "null"]
+        totalReviews:
+          type: integer
+        thisWeekReviews:
+          type: integer
+        propertyBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/PropertyRatingBreakdown"
+
+    PropertyRatingBreakdown:
+      type: object
+      required: [propertyId, propertyName, avgRating, totalReviews, thisWeekReviews, trend]
+      properties:
+        propertyId:
+          type: integer
+        propertyName:
+          type: string
+        avgRating:
+          type: ["number", "null"]
+        totalReviews:
+          type: integer
+        thisWeekReviews:
+          type: integer
+        trend:
+          type: ["number", "null"]
+          description: "Change vs previous week (positive = improving)"
+
+    WeeklyTrend:
+      type: object
+      required: [weekStart, data]
+      properties:
+        weekStart:
+          type: string
+          description: "YYYY-MM-DD Monday of the week"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PropertyWeeklyRating"
+
+    PropertyWeeklyRating:
+      type: object
+      required: [propertyId, propertyName, avgRating, reviewCount]
+      properties:
+        propertyId:
+          type: integer
+        propertyName:
+          type: string
+        avgRating:
+          type: ["number", "null"]
+        reviewCount:
+          type: integer
+
+    SentimentTrend:
+      type: object
+      required: [weekStart, positive, negative, neutral]
+      properties:
+        weekStart:
+          type: string
+        positive:
+          type: integer
+        negative:
+          type: integer
+        neutral:
+          type: integer
+
+    TopicBreakdown:
+      type: object
+      required: [topic, total, positive, negative, neutral, percentOfNegative]
+      properties:
+        topic:
+          type: string
+        total:
+          type: integer
+        positive:
+          type: integer
+        negative:
+          type: integer
+        neutral:
+          type: integer
+        percentOfNegative:
+          type: number
+          description: "What % of all negative topic mentions this topic accounts for"
+
+    # ─── Insights ──────────────────────────────────────────────────────────────
+
+    Insight:
+      type: object
+      required: [id, weekStart, summaryText, generatedAt]
+      properties:
+        id:
+          type: integer
+        propertyId:
+          type: ["integer", "null"]
+        propertyName:
+          type: ["string", "null"]
+        weekStart:
+          type: string
+        topic:
+          type: ["string", "null"]
+        summaryText:
+          type: string
+        dataJson:
+          description: Raw aggregation data used to generate this insight
+        generatedAt:
+          type: string
+
+    InsightGenerateInput:
+      type: object
+      required: [weekStart]
+      properties:
+        weekStart:
+          type: string
+          description: "YYYY-MM-DD Monday of the week to generate insights for"
+        propertyId:
+          type: ["integer", "null"]
+          description: "Optional — null means generate for all properties"
+
+    # ─── Scraper ───────────────────────────────────────────────────────────────
+
+    ScraperRun:
+      type: object
+      required: [id, propertyId, propertyName, status, startedAt, reviewsCollected]
+      properties:
+        id:
+          type: integer
+        propertyId:
+          type: integer
+        propertyName:
+          type: string
+        status:
+          type: string
+          enum: [running, completed, failed]
+        startedAt:
+          type: string
+        finishedAt:
+          type: ["string", "null"]
+        reviewsCollected:
+          type: integer
+        errorsJson:
+          description: Array of error objects from this run
+
+    ScraperRunInput:
+      type: object
+      properties:
+        propertyId:
+          type: ["integer", "null"]
+          description: "Optional — null or omitted means run all properties"
+
+    ScraperRunAccepted:
+      type: object
+      required: [message, runIds]
+      properties:
+        message:
+          type: string
+        runIds:
+          type: array
+          items:
+            type: integer

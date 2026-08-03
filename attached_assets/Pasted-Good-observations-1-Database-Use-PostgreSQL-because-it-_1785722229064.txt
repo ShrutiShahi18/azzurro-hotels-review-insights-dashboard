@@ -1,0 +1,67 @@
+Good observations.
+
+1. Database
+
+Use PostgreSQL because it is already configured in this workspace, and the assignment explicitly allows any programming language, framework, database, or hosting platform. I would rather spend my time building features than replacing the existing database setup. If there is any benefit of PostgreSQL over MongoDB for this project, explain it and structure the database accordingly.
+
+2. Review Collection
+
+I understand Booking.com presents technical challenges for automated review collection.
+
+However, the assignment specifically asks me to develop a reliable alternative method for collecting publicly available reviews, explain my approach, document its limitations, and discuss reliability considerations.
+
+Therefore, I do NOT want to skip this requirement or rely only on seeded data from the beginning.
+
+Instead:
+
+• Design and implement a genuine review collection pipeline where technically feasible.
+• Make the scraper modular so it can be improved later.
+• Handle failures gracefully.
+• Log errors properly.
+• Document assumptions and limitations.
+• If live collection is blocked because of anti-bot protections or similar technical restrictions during the trial, implement a graceful fallback using sample data so the dashboard remains fully functional, and clearly document this decision in the README.
+
+3. How I want you to help me
+
+Act like my Senior Staff Engineer.
+
+Don't just generate code.
+
+Guide me through the entire project.
+
+For every module:
+
+• Explain why we are building it.
+• Explain the business purpose.
+• Explain the architecture.
+• Explain the implementation.
+• Explain how I should describe it if someone asks me in the Discord voice channel.
+
+Whenever we finish a milestone, generate:
+
+• A 10-second progress update.
+• A 30-second progress update.
+• A 1-minute technical explanation.
+
+Also prepare answers if someone asks:
+
+• What are you working on?
+• What have you completed?
+• Why did you choose this architecture?
+• What challenges have you faced?
+• What's remaining?
+• Any blockers?
+
+Continuously review the project for:
+• missing requirements
+• performance issues
+• scalability
+• code quality
+• documentation quality
+• UI improvements
+• responsiveness
+• maintainability
+
+Track the remaining time during the 8-hour trial and automatically adjust priorities so that the final submission satisfies the evaluation criteria as completely as possible.
+
+Now let's begin by designing the overall architecture, database schema, folder structure, development roadmap, and first milestone before writing code.
